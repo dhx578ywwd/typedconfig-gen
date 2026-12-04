@@ -66,6 +66,9 @@ missing section only fails when a property below it is read.
 | TCG0001 | warning | A value shape that cannot be typed (null, mixed array, array of objects) is exposed as raw JSON through a `<Name>Json` string property. |
 | TCG0002 | error | The file is not valid JSON or its root is not an object; no code is generated. |
 | TCG0003 | warning | More than one `appsettings.json` was supplied; only the first is used. |
+| TCG0004 | warning | Two keys under the same parent differ only by case, which `IConfiguration` reads as one key. |
+
+Full rule descriptions and suppression instructions are in [docs/rules.md](docs/rules.md).
 
 ## Layout
 
@@ -74,6 +77,8 @@ src/TypedConfig.Generator/
   ConfigGenerator.cs   incremental pipeline, JSON parser, diagnostics
   ConfigModel.cs       parsed node model and kind helpers
   ConfigEmitter.cs     C# emission for AppConfig, nested classes, and the accessor
+  Diagnostics.cs       diagnostic descriptors and help text
+docs/rules.md          every analyzer rule with a fix
 samples/ApiSample/     minimal API using the generated accessor
 ```
 
