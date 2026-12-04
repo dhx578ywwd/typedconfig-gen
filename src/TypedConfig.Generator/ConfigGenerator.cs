@@ -18,30 +18,6 @@ public sealed class ConfigGenerator : IIncrementalGenerator
 {
     internal const string FileName = "appsettings.json";
 
-    internal static readonly DiagnosticDescriptor UnsupportedValue = new(
-        id: "TCG0001",
-        title: "Unsupported JSON value",
-        messageFormat: "Configuration key '{0}' in '{1}' uses a value shape that TypedConfig exposes as raw JSON: {2}",
-        category: "TypedConfig",
-        defaultSeverity: DiagnosticSeverity.Warning,
-        isEnabledByDefault: true);
-
-    internal static readonly DiagnosticDescriptor InvalidDocument = new(
-        id: "TCG0002",
-        title: "Invalid appsettings.json",
-        messageFormat: "Cannot generate typed configuration from '{0}': {1}",
-        category: "TypedConfig",
-        defaultSeverity: DiagnosticSeverity.Error,
-        isEnabledByDefault: true);
-
-    private static readonly DiagnosticDescriptor DuplicateDocument = new(
-        id: "TCG0003",
-        title: "Multiple appsettings.json files",
-        messageFormat: "Only the first appsettings.json is used for code generation; '{0}' is ignored",
-        category: "TypedConfig",
-        defaultSeverity: DiagnosticSeverity.Warning,
-        isEnabledByDefault: true);
-
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var input = context.AdditionalTextsProvider
@@ -74,13 +50,13 @@ public sealed class ConfigGenerator : IIncrementalGenerator
         var diagnostics = new List<Diagnostic>();
         for (var i = 1; i < files.Length; i++)
         {
-            diagnostics.Add(Diagnostic.Create(DuplicateDocument, Location.None, files[i].Path));
+            diagnostics.Add(Diagnostic.Create(Diagnostics.DuplicateDocument, Location.None, files[i].Path));
         }
 
         var file = files[0];
         if (file.Text is null)
         {
-            diagnostics.Add(Diagnostic.Create(InvalidDocument, Location.None, file.Path, "the file is not valid UTF-8 text"));
+            diagnostics.Add(Diagnostic.Create(Diagnostics.InvalidDocument, Location.None, file.Path, "the file is not valid UTF-8 text"));
             return new Emission(string.Empty, null, diagnostics.ToImmutableArray());
         }
 
@@ -90,9 +66,37 @@ public sealed class ConfigGenerator : IIncrementalGenerator
             return new Emission(string.Empty, null, diagnostics.ToImmutableArray());
         }
 
+        ReportCaseMismatches(root, diagnostics);
         NameAllocator.Assign(root);
         var source = ConfigEmitter.Emit(root);
         return new Emission("appsettings.g.cs", source, diagnostics.ToImmutableArray());
+    }
+
+    private static void ReportCaseMismatches(ConfigNode node, List<Diagnostic> diagnostics)
+    {
+        if (node.Children is null)
+        {
+            return;
+        }
+
+        var seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in node.Children.Keys)
+        {
+            if (seen.TryGetValue(key, out var first) && !string.Equals(first, key, StringComparison.Ordinal))
+            {
+                var fullKey = node.Path.Length == 0 ? key : node.Path + ":" + key;
+                diagnostics.Add(Diagnostic.Create(Diagnostics.CaseMismatch, Location.None, fullKey, first));
+            }
+            else
+            {
+                seen[key] = key;
+            }
+        }
+
+        foreach (var child in node.Children.Values)
+        {
+            ReportCaseMismatches(child, diagnostics);
+        }
     }
 
     internal sealed class ConfigFile
@@ -152,7 +156,7 @@ internal static class JsonParser
         catch (FormatException error)
         {
             diagnostics.Add(Diagnostic.Create(
-                ConfigGenerator.InvalidDocument,
+                Diagnostics.InvalidDocument,
                 Location.None,
                 filePath,
                 error.Message));
@@ -421,7 +425,7 @@ internal static class JsonParser
     private static char Peek(string json, int index) => index < json.Length ? json[index] : '\0';
 
     private static Diagnostic Unsupported(string filePath, string path, string reason) =>
-        Diagnostic.Create(UnsupportedValue, Location.None, path, filePath, reason);
+        Diagnostic.Create(Diagnostics.UnsupportedValue, Location.None, path, filePath, reason);
 }
 
 internal static class NameAllocator
