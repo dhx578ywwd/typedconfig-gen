@@ -1,0 +1,20 @@
+## Build output
+bin/
+obj/
+artifacts/
+*.nupkg
+*.snupkg
+
+## IDE
+.vs/
+.vscode/
+*.suo
+*.user
+*.DotSettings.user
+
+## OS
+.DS_Store
+Thumbs.db
+
+## Generated
+**/appsettings.g.cs
